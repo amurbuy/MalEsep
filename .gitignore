@@ -29,9 +29,9 @@ ml/weights/*
 *.onnx
 *.engine
 
-# Media
-data/
-media/
+# Media (root-level only, so ml/data/README.md is not ignored)
+/data/
+/media/
 
 # Editors / OS
 .vscode/
