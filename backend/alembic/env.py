@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 # Every feature's models must be imported here, so autogenerate sees them.
 import app.auth.models  # noqa: F401
+import app.farms.models  # noqa: F401
 from app.config import get_settings
 from app.db import Base
 

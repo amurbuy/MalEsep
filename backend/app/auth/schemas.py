@@ -7,8 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.auth.models import Lang
-
-Role = Literal["owner", "admin", "member"]
+from app.farms.permissions import Role
 
 
 def normalize_phone(raw: str) -> str:
@@ -70,8 +69,6 @@ class TokenPair(BaseModel):
 
 
 class MembershipOut(BaseModel):
-    """Filled in by the farms task; empty list until then."""
-
     farm_id: uuid.UUID
     farm_name: str
     role: Role

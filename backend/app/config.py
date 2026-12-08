@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     detector_weights: str = "/data/weights/detector.pt"
 
     cors_origins: str = "http://localhost:5173"  # comma-separated
+    public_web_url: str = "http://localhost:5173"  # used to build invite links
     default_timezone: str = "Asia/Almaty"
 
     @property

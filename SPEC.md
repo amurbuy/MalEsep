@@ -75,8 +75,8 @@ All PKs are UUID (client-generated allowed). All farm-owned tables have `farm_id
 | `users` | id, name, phone (nullable, unique, normalized `+7XXXXXXXXXX`), google_sub (nullable, unique), telegram_id (nullable, unique; reserved for later), password_hash (nullable, argon2), lang (`kk`/`ru`), created_at |
 | `refresh_tokens` | id (= JWT `jti`), user_id, expires_at, revoked_at (nullable), created_at — rotated on every refresh; revoked on logout |
 | `farms` | id, name, region, timezone, created_at |
-| `memberships` | user_id, farm_id, role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm |
-| `invites` | code, farm_id, role (`admin`/`member`), expires_at, used_by |
+| `memberships` | user_id, farm_id (composite PK), role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm (enforced by a partial unique index) |
+| `invites` | code (8 chars, no look-alike characters), farm_id, role (`admin`/`member`), created_by, expires_at, used_by, used_at, created_at |
 | `species_config` (seed) | species (`sheep`/`goat`/`cattle`/`horse`/`camel`), gestation_min_days, gestation_max_days, age categories JSON |
 | `herd_groups` | id, farm_id, species, name, mode (`individual`/`aggregate`), archived |
 | `group_counts` | group_id, category (e.g. `ewe`, `lamb`, `ram`, `wether`), count — maintained by events for `aggregate` groups |
@@ -108,9 +108,14 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 | POST | `/auth/google` | id_token, lang → tokens (201 new user / 200 existing) |
 | GET | `/me` | → user + memberships |
 | POST | `/farms` | name, region, timezone → farm (caller = owner) |
-| POST | `/farms/{id}/invites` | role → code, link |
+| GET | `/farms/{id}` | → farm + caller's role (any member; non-members get 404) |
+| PATCH | `/farms/{id}` | name, region, timezone → farm (owner/admin) |
+| DELETE | `/farms/{id}` | confirm_name (must equal farm name) → 204 (owner; cascades all farm data) |
+| GET | `/farms/{id}/members` | → members with roles |
+| POST | `/farms/{id}/invites` | role → code, link, expires_at (owner: admin/member; admin: member only) |
 | POST | `/invites/{code}/accept` | → membership |
-| PATCH | `/farms/{id}/members/{user_id}` | role → membership (owner/admin rules, §6 FR-3) |
+| PATCH | `/farms/{id}/members/{user_id}` | role → membership (owner only; `owner` = transfer ownership, old owner becomes admin) |
+| DELETE | `/farms/{id}/members/{user_id}` | → 204 (owner: anyone; admin: members only; anyone: self = leave; owner can't leave) |
 | POST | `/farms/{id}/onboarding` | [{species, mode, counts by category}] → groups |
 | GET/POST/PATCH | `/farms/{id}/groups` | CRUD |
 | GET/POST/PATCH | `/farms/{id}/animals` | CRUD + filters (`status`, `species`, `category`, `pregnant`, `q`) |
@@ -136,8 +141,8 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - **FR-1 Farm account.** User creates a farm and becomes `owner`.
   *Accept:* farm created; membership role `owner`; user can be member of several farms and switch between them.
 - **FR-2 Invites.** Owner/admin creates invite code/link with role; invitee accepts.
-  *Accept:* code expires (default 7 days), single use; role applied; event in audit log.
-- **FR-3 Roles.** `owner`: everything incl. delete farm, transfer ownership, grant/revoke admin. `admin`: everything except deleting farm and changing owner. `member`: create events, counts, view; cannot delete animals/groups or manage members.
+  *Accept:* code expires (default 7 days), single use; role applied; event in audit log (added with the Audit log task, FR-15).
+- **FR-3 Roles.** `owner`: everything incl. delete farm, transfer ownership, grant/revoke admin. `admin`: everything except deleting farm, changing owner and granting/revoking admin (admin invites and removes members only). `member`: create events, counts, view; cannot delete animals/groups or manage members.
   *Accept:* API returns 403 for forbidden actions (tests for each role × action matrix); ownership transfer keeps exactly one owner.
 - **FR-4 Onboarding wizard.** Enter species + counts per category in one form.
   *Accept:* creates aggregate groups with `group_counts`; whole flow ≤ 3 screens; done in < 5 min for 5 species.
@@ -229,7 +234,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - [x] Users + auth (phone/password, JWT, refresh) — tests
 - [x] Google sign-in (`/auth/google`)
 - [ ] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
-- [ ] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
+- [x] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
 - [ ] `species_config` seed + age categories (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
 - [ ] Events endpoint with side effects, append-only (FR-6, FR-7)
@@ -288,6 +293,7 @@ LLM_API_KEY=
 MEDIA_DIR=/data/media
 DETECTOR_WEIGHTS=/data/weights/detector.pt
 CORS_ORIGINS=http://localhost:5173
+PUBLIC_WEB_URL=http://localhost:5173
 DEFAULT_TIMEZONE=Asia/Almaty
 ```
 
