@@ -2,9 +2,9 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-# package.json is created in the frontend skeleton task.
-COPY package*.json ./
-RUN if [ -f package.json ]; then npm install; fi
+# Install dependencies first (cached layer), then copy the code.
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
 

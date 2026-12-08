@@ -45,6 +45,9 @@ services:
   web:
     build: ./web
     command: npm run dev -- --host 0.0.0.0
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8000   # Vite forwards /api and /health here
+      VITE_USE_POLLING: "true"                 # see file changes from Windows host
     volumes:
       - ./web:/app
       - /app/node_modules     # keep container's node_modules, not the host's
