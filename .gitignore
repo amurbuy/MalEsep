@@ -1,0 +1,40 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+*.local
+
+# ML: no raw data or weights in git
+ml/data/*
+!ml/data/README.md
+ml/weights/*
+!ml/weights/README.md
+*.pt
+*.onnx
+*.engine
+
+# Media
+data/
+media/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
