@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import health
+from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db import engine
 
@@ -32,7 +33,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
 
     api_v1 = APIRouter(prefix="/api/v1")
-    # Feature routers (auth, farms, herd, ...) are included here in later tasks.
+    api_v1.include_router(auth_router)
+    # Next feature routers (farms, herd, ...) are included here.
     app.include_router(api_v1)
 
     return app

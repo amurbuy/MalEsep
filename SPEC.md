@@ -71,7 +71,8 @@ All PKs are UUID (client-generated allowed). All farm-owned tables have `farm_id
 
 | Table | Key columns |
 |---|---|
-| `users` | id, name, phone (nullable), telegram_id (nullable, unique), password_hash (nullable), lang (`kk`/`ru`) |
+| `users` | id, name, phone (nullable, unique, normalized `+7XXXXXXXXXX`), telegram_id (nullable, unique), password_hash (nullable, argon2), lang (`kk`/`ru`), created_at |
+| `refresh_tokens` | id (= JWT `jti`), user_id, expires_at, revoked_at (nullable), created_at — rotated on every refresh; revoked on logout |
 | `farms` | id, name, region, timezone, created_at |
 | `memberships` | user_id, farm_id, role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm |
 | `invites` | code, farm_id, role (`admin`/`member`), expires_at, used_by |
@@ -101,6 +102,8 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 |---|---|---|
 | POST | `/auth/register` | name, phone, password → tokens |
 | POST | `/auth/login` | phone, password → tokens |
+| POST | `/auth/refresh` | refresh_token → new tokens (old refresh token revoked) |
+| POST | `/auth/logout` | refresh_token → 204 (refresh token revoked) |
 | POST | `/auth/telegram` | Telegram login payload (hash-verified) → tokens |
 | GET | `/me` | → user + memberships |
 | POST | `/farms` | name, region, timezone → farm (caller = owner) |
@@ -221,8 +224,9 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - [x] CI: ruff, mypy, pytest, ESLint, Vitest, i18n key check
 
 ### Stage 1
-- [ ] Users + auth (phone/password, JWT, refresh) — tests
+- [x] Users + auth (phone/password, JWT, refresh) — tests
 - [ ] Telegram login + bot linking
+- [ ] Auth UI: login/register screens (phone/password + Telegram), token storage and refresh in the client
 - [ ] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
 - [ ] `species_config` seed + age categories (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
