@@ -1,0 +1,41 @@
+"""FastAPI app factory."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import health
+from app.config import get_settings
+from app.db import engine
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+    await engine.dispose()  # close DB connections on shutdown
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title="MalEsep API", version="0.1.0", lifespan=lifespan)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(health.router)
+
+    api_v1 = APIRouter(prefix="/api/v1")
+    # Feature routers (auth, farms, herd, ...) are included here in later tasks.
+    app.include_router(api_v1)
+
+    return app
+
+
+app = create_app()

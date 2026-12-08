@@ -216,7 +216,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 
 ### Stage 0 — skeleton
 - [x] Monorepo layout from §3, `docker-compose.yml` (api, worker, db, web), `.env.example`
-- [ ] FastAPI app factory, settings, DB session, Alembic init, `/health`
+- [x] FastAPI app factory, settings, DB session, Alembic init, `/health`
 - [ ] React + Vite + TS + Tailwind + shadcn/ui + i18next skeleton with kk/ru switch
 - [ ] CI: ruff, mypy, pytest, ESLint, Vitest, i18n key check
 
