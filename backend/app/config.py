@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     jwt_access_ttl_min: int = 30
     jwt_refresh_ttl_days: int = 30
 
-    telegram_bot_token: str = ""
+    google_client_id: str = ""  # empty = Google sign-in disabled
+
+    telegram_bot_token: str = ""  # later (SPEC §8)
     telegram_bot_username: str = ""
 
     llm_provider: Literal["groq", "gemini"] = "groq"

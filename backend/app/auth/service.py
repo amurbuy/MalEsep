@@ -1,5 +1,6 @@
-"""Auth business logic: register, login, refresh (with rotation), logout."""
+"""Auth business logic: register, login, Google sign-in, refresh (with rotation), logout."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
@@ -7,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import security
+from app.auth import google, security
 from app.auth.models import RefreshToken, User
-from app.auth.schemas import LoginRequest, RegisterRequest, TokenPair
+from app.auth.schemas import GoogleAuthRequest, LoginRequest, RegisterRequest, TokenPair
 
 
 class PhoneTakenError(Exception):
@@ -58,6 +59,29 @@ async def login(session: AsyncSession, data: LoginRequest) -> TokenPair:
     if not security.verify_password(data.password, user.password_hash):
         raise InvalidCredentialsError
     return await _issue_tokens(session, user.id)
+
+
+async def google_sign_in(session: AsyncSession, data: GoogleAuthRequest) -> tuple[TokenPair, bool]:
+    """Returns (tokens, created). Creates the user on first sign-in with this Google account."""
+    # Verification may download Google's public keys: run it off the event loop.
+    identity = await asyncio.to_thread(google.verify_id_token, data.id_token)
+
+    user = await session.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is not None:
+        return await _issue_tokens(session, user.id), False
+
+    user = User(id=uuid.uuid4(), name=identity.name, google_sub=identity.sub, lang=data.lang)
+    session.add(user)
+    try:
+        await session.flush()
+    except IntegrityError:
+        # Two parallel first sign-ins: the other request created the user first.
+        await session.rollback()
+        existing = await session.scalar(select(User).where(User.google_sub == identity.sub))
+        if existing is None:
+            raise
+        return await _issue_tokens(session, existing.id), False
+    return await _issue_tokens(session, user.id), True
 
 
 async def _load_active_refresh_token(session: AsyncSession, token: str) -> RefreshToken:

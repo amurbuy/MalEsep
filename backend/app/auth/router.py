@@ -2,13 +2,20 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import service
+from app.auth import google, service
 from app.auth.deps import CurrentUser
 from app.auth.rate_limit import limit_auth_requests
-from app.auth.schemas import LoginRequest, MeResponse, RefreshRequest, RegisterRequest, TokenPair
+from app.auth.schemas import (
+    GoogleAuthRequest,
+    LoginRequest,
+    MeResponse,
+    RefreshRequest,
+    RegisterRequest,
+    TokenPair,
+)
 from app.auth.security import InvalidTokenError
 from app.db import get_session
 
@@ -39,6 +46,27 @@ async def login(data: LoginRequest, session: Session) -> TokenPair:
         return await service.login(session, data)
     except service.InvalidCredentialsError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials") from exc
+
+
+@router.post(
+    "/auth/google",
+    dependencies=[Depends(limit_auth_requests)],
+    responses={201: {"description": "New user created"}},
+)
+async def google_sign_in(
+    data: GoogleAuthRequest, session: Session, response: Response
+) -> TokenPair:
+    try:
+        tokens, created = await service.google_sign_in(session, data)
+    except google.GoogleNotConfiguredError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="google_sign_in_disabled"
+        ) from exc
+    except google.InvalidGoogleTokenError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_google_token") from exc
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return tokens
 
 
 @router.post("/auth/refresh")

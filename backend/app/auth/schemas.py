@@ -53,6 +53,11 @@ class LoginRequest(BaseModel):
         return normalize_phone(value)
 
 
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(min_length=1, description="ID token from Google Identity Services")
+    lang: Lang = Field("kk", description="Used only when a new user is created")
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 

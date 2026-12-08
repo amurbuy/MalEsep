@@ -5,7 +5,7 @@
 
 ## 1. Goal
 
-Offline-first PWA for family and small farms in Kazakhstan to manage livestock **without mandatory ear tags**: group and individual herd records, breeding calendar with Telegram reminders, manual finance/feed dashboard, video/photo headcount (CV), and a safe vet reference with triage. Educational project (learn FastAPI backend + AI engineering) with startup potential. Android app comes later; the backend must serve both.
+Offline-first PWA for family and small farms in Kazakhstan to manage livestock **without mandatory ear tags**: group and individual herd records, breeding calendar with in-app reminders (push later), manual finance/feed dashboard, video/photo headcount (CV), and a safe vet reference with triage. Educational project (learn FastAPI backend + AI engineering) with startup potential. Android app comes later; the backend must serve both.
 
 ## 2. Stack
 
@@ -15,7 +15,8 @@ Offline-first PWA for family and small farms in Kazakhstan to manage livestock *
 | DB | PostgreSQL 16, `pgvector` extension (stage 4) |
 | Worker | Same codebase, separate process (`python -m app.worker`); queue = `jobs` table polled with `SELECT … FOR UPDATE SKIP LOCKED` |
 | CV | OpenCV, YOLO detector behind `Detector` protocol, ByteTrack + line-zone counting via `supervision` |
-| Bot | Telegram, `aiogram` 3.x (runs in worker process or separate `bot` service) |
+| Auth providers | Phone/password; Google Sign-In (ID token verified with Google public keys). Telegram login/bot — later (§8) |
+| Notifications | In-app notification center now; Web Push in the PWA task; FCM when the Android app arrives |
 | LLM | Provider-agnostic client (`LLM_PROVIDER=groq|gemini`), used only for retrieval + explanation over the verified reference |
 | Frontend | React 18 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query, i18next, Recharts, Dexie (IndexedDB), Workbox service worker |
 | Infra | Docker Compose (`api`, `worker`, `db`, `web`); stage-1 hosting: own PC + Cloudflare Tunnel or Oracle Cloud Always Free (ARM) |
@@ -37,11 +38,11 @@ malesep/
 │       ├── main.py              # FastAPI app factory
 │       ├── config.py            # pydantic-settings
 │       ├── db.py
-│       ├── auth/                # JWT, Telegram login, passwords
+│       ├── auth/                # JWT, passwords, Google sign-in
 │       ├── farms/               # farms, memberships, invites, roles
 │       ├── herd/                # groups, animals, events, categories
 │       ├── breeding/            # cycles, expected-birth windows
-│       ├── reminders/           # scheduling + Telegram delivery
+│       ├── reminders/           # scheduling + delivery channels (in-app now, push later)
 │       ├── finance/             # entries, feed stock, norms, dashboard
 │       ├── sync/                # offline push/pull
 │       ├── counting/            # count jobs API
@@ -71,7 +72,7 @@ All PKs are UUID (client-generated allowed). All farm-owned tables have `farm_id
 
 | Table | Key columns |
 |---|---|
-| `users` | id, name, phone (nullable, unique, normalized `+7XXXXXXXXXX`), telegram_id (nullable, unique), password_hash (nullable, argon2), lang (`kk`/`ru`), created_at |
+| `users` | id, name, phone (nullable, unique, normalized `+7XXXXXXXXXX`), google_sub (nullable, unique), telegram_id (nullable, unique; reserved for later), password_hash (nullable, argon2), lang (`kk`/`ru`), created_at |
 | `refresh_tokens` | id (= JWT `jti`), user_id, expires_at, revoked_at (nullable), created_at — rotated on every refresh; revoked on logout |
 | `farms` | id, name, region, timezone, created_at |
 | `memberships` | user_id, farm_id, role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm |
@@ -104,7 +105,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 | POST | `/auth/login` | phone, password → tokens |
 | POST | `/auth/refresh` | refresh_token → new tokens (old refresh token revoked) |
 | POST | `/auth/logout` | refresh_token → 204 (refresh token revoked) |
-| POST | `/auth/telegram` | Telegram login payload (hash-verified) → tokens |
+| POST | `/auth/google` | id_token, lang → tokens (201 new user / 200 existing) |
 | GET | `/me` | → user + memberships |
 | POST | `/farms` | name, region, timezone → farm (caller = owner) |
 | POST | `/farms/{id}/invites` | role → code, link |
@@ -151,7 +152,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - **FR-9 Breeding windows.** From `mating` (single date) or `mating_period` (start–end) compute expected birth window = [start + gestation_min, end + gestation_max].
   *Accept:* unit tests per species; window shown on group/animal card and in "upcoming" list.
 - **FR-10 Reminders.** Create reminders: window start − 14 days ("prepare"), window start, window end + 1 day ("overdue"); plus user-defined (vaccination etc.).
-  *Accept:* delivered via Telegram bot to all farm members who linked Telegram, in their language; dismissed reminders not resent; no duplicates after re-sync.
+  *Accept:* shown in the in-app notification center (badge + list) to all farm members, in their language; dismissed reminders not shown again; no duplicates after re-sync. Delivery is channel-agnostic: Web Push (PWA) and FCM (Android) are added as extra channels later.
 - **FR-11 Search & filters.** Search by tag number/name; chip filters (pregnant, due soon, weaning due, older than N years, status).
   *Accept:* filters work offline on local data.
 - **FR-12 Offline.** All Stage-1 create/read flows work without network.
@@ -199,7 +200,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - **Offline-first:** app shell + data cached; usable on 3G/no network.
 - **Mobile UX:** touch targets ≥ 48 px, primary actions as big buttons, no wide tables on mobile (cards/tiles instead).
 - **Performance:** main screen interactive < 2 s on mid-range Android from cache.
-- **Security:** JWT (short access + refresh), bcrypt/argon2 passwords, Telegram login hash verification, farm-scoped authorization on every query, rate limiting on auth.
+- **Security:** JWT (short access + refresh), bcrypt/argon2 passwords, Google ID token verification (signature, `aud`, `iss`, `exp`), farm-scoped authorization on every query, rate limiting on auth.
 - **Privacy:** minimal personal data; media deleted after processing; no user personal data sent to free-tier LLM APIs (only symptom text).
 - **Portability:** everything runs via `docker compose up`; no vendor lock-in.
 - **Units/locale:** KZT integers, dates in farm timezone, kk/ru.
@@ -214,6 +215,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - Notebook-photo import, weight estimation, vet marketplace, pedigree inbreeding warnings
 - LLM-generated treatment plans or dosages
 - SMS delivery
+- Telegram bot and Telegram login (postponed; revisit after the family test)
 
 ## 9. Tasks (implement in order)
 
@@ -225,8 +227,8 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 
 ### Stage 1
 - [x] Users + auth (phone/password, JWT, refresh) — tests
-- [ ] Telegram login + bot linking
-- [ ] Auth UI: login/register screens (phone/password + Telegram), token storage and refresh in the client
+- [x] Google sign-in (`/auth/google`)
+- [ ] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
 - [ ] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
 - [ ] `species_config` seed + age categories (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
@@ -234,11 +236,11 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - [ ] Onboarding wizard API + UI (FR-4)
 - [ ] Herd home screen: group tiles, animal cards, quick-action buttons
 - [ ] Breeding cycles + windows (FR-9) — unit tests per species
-- [ ] Reminders + worker scheduler + Telegram delivery (FR-10)
+- [ ] Reminders + worker scheduler + in-app notification center (FR-10)
 - [ ] Search & chip filters (FR-11)
 - [ ] Dexie schema, outbox, sync engine, `/sync/push` + `/sync/pull` (FR-12, FR-13) — idempotency tests
 - [ ] Audit log (FR-15)
-- [ ] PWA manifest + service worker; install prompt
+- [ ] PWA manifest + service worker; install prompt; Web Push for reminders
 
 ### Stage 2
 - [ ] Finance entries + auto-link from events (FR-16)
@@ -278,8 +280,9 @@ DATABASE_URL=postgresql+asyncpg://malesep:malesep@db:5432/malesep
 JWT_SECRET=change-me
 JWT_ACCESS_TTL_MIN=30
 JWT_REFRESH_TTL_DAYS=30
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_BOT_USERNAME=
+GOOGLE_CLIENT_ID=
+TELEGRAM_BOT_TOKEN=      # later
+TELEGRAM_BOT_USERNAME=   # later
 LLM_PROVIDER=groq
 LLM_API_KEY=
 MEDIA_DIR=/data/media
