@@ -25,16 +25,17 @@ export function ApiStatus() {
   const label = isPending ? t('apiStatus.checking') : ok ? t('apiStatus.ok') : t('apiStatus.down')
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border p-4" role="status">
+    <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
       <span
         aria-hidden
         className={cn(
-          'size-3 rounded-full',
+          'size-2 rounded-full',
           isPending ? 'bg-muted-foreground' : ok ? 'bg-green-600' : 'bg-destructive',
         )}
       />
-      <span className="text-muted-foreground">{t('apiStatus.label')}:</span>
-      <span className="font-medium">{label}</span>
+      <span>
+        {t('apiStatus.label')}: {label}
+      </span>
     </div>
   )
 }

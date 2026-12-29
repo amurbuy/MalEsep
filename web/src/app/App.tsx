@@ -1,32 +1,58 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from 'react-router'
 
-import { LanguageSwitcher } from '@/components/LanguageSwitcher'
-import { ApiStatus } from '@/features/health/ApiStatus'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { RegisterPage } from '@/features/auth/RegisterPage'
+import { useUserId } from '@/features/auth/useUserId'
+import { HomePage } from '@/features/home/HomePage'
 
 export function App() {
-  // One QueryClient per app instance (holds the server-data cache).
-  const [queryClient] = useState(() => new QueryClient())
-  const { t } = useTranslation()
-
+  const userId = useUserId()
   return (
-    <QueryClientProvider client={queryClient}>
-      <div className="mx-auto flex min-h-svh max-w-md flex-col gap-6 p-4">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">{t('app.name')}</h1>
-            <p className="text-muted-foreground">{t('app.tagline')}</p>
-          </div>
-          <LanguageSwitcher />
-        </header>
+    <BrowserRouter>
+      {/* New key = new cache: one user's data never shows up for the next one. */}
+      <UserScope key={userId ?? 'guest'}>
+        {userId ? <SignedInRoutes userId={userId} /> : <GuestRoutes />}
+      </UserScope>
+    </BrowserRouter>
+  )
+}
 
-        <main className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">{t('home.welcome')}</h2>
-          <p>{t('home.description')}</p>
-          <ApiStatus />
-        </main>
-      </div>
-    </QueryClientProvider>
+function UserScope({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        // 'always': offline requests fail with a message instead of loading forever.
+        defaultOptions: { queries: { networkMode: 'always', refetchOnReconnect: true } },
+      }),
+  )
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+
+type FromState = { from?: Location } | null
+
+function GuestRoutes() {
+  const location = useLocation()
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="*" element={<Navigate to="/login" replace state={{ from: location }} />} />
+    </Routes>
+  )
+}
+
+function SignedInRoutes({ userId }: { userId: string }) {
+  const { state } = useLocation()
+  const target = (state as FromState)?.from ?? '/'
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage userId={userId} />} />
+      {['/login', '/register'].map((path) => (
+        <Route key={path} path={path} element={<Navigate to={target} replace />} />
+      ))}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

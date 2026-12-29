@@ -47,6 +47,7 @@ services:
     command: npm run dev -- --host 0.0.0.0
     environment:
       VITE_API_PROXY_TARGET: http://api:8000   # Vite forwards /api and /health here
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}   # public id, shows the Google button
       VITE_USE_POLLING: "true"                 # see file changes from Windows host
     volumes:
       - ./web:/app

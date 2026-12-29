@@ -38,4 +38,9 @@ i18n.on('languageChanged', (lng) => {
   document.documentElement.lang = lng
 })
 
+/** The language on screen, always one of the supported ones. */
+export function currentLanguage(): Language {
+  return i18n.resolvedLanguage === 'ru' ? 'ru' : 'kk'
+}
+
 export default i18n

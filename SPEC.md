@@ -18,7 +18,7 @@ Offline-first PWA for family and small farms in Kazakhstan to manage livestock *
 | Auth providers | Phone/password; Google Sign-In (ID token verified with Google public keys). Telegram login/bot — later (§8) |
 | Notifications | In-app notification center now; Web Push in the PWA task; FCM when the Android app arrives |
 | LLM | Provider-agnostic client (`LLM_PROVIDER=groq|gemini`), used only for retrieval + explanation over the verified reference |
-| Frontend | React 18 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query, i18next, Recharts, Dexie (IndexedDB), Workbox service worker |
+| Frontend | React 18 + Vite + TypeScript, React Router 7, Tailwind + shadcn/ui, TanStack Query, i18next, Recharts, Dexie (IndexedDB), Workbox service worker |
 | Infra | Docker Compose (`api`, `worker`, `db`, `web`); stage-1 hosting: own PC + Cloudflare Tunnel or Oracle Cloud Always Free (ARM) |
 | Quality | Backend: ruff (lint + format), mypy, pytest + httpx. Frontend: ESLint, Prettier, Vitest |
 
@@ -233,8 +233,9 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 ### Stage 1
 - [x] Users + auth (phone/password, JWT, refresh) — tests
 - [x] Google sign-in (`/auth/google`)
-- [ ] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
+- [x] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
 - [x] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
+- [ ] Farm UI: create farm, switch between farms, members and roles, invite link + accept page `/invite/{code}` (FR-1..3)
 - [ ] `species_config` seed + age categories (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
 - [ ] Events endpoint with side effects, append-only (FR-6, FR-7)
