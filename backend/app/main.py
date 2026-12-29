@@ -11,6 +11,7 @@ from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db import engine
 from app.farms.router import router as farms_router
+from app.herd.router import router as herd_router
 
 
 @asynccontextmanager
@@ -36,7 +37,8 @@ def create_app() -> FastAPI:
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(auth_router)
     api_v1.include_router(farms_router)
-    # Next feature routers (herd, breeding, ...) are included here.
+    api_v1.include_router(herd_router)
+    # Next feature routers (breeding, reminders, ...) are included here.
     app.include_router(api_v1)
 
     return app

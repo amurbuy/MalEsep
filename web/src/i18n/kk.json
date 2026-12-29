@@ -134,5 +134,59 @@
     "pageTitle": "Шақыру",
     "joinTitle": "Сізді «{{farm}}» шаруашылығына шақырады",
     "join": "Қосылу"
+  },
+  "species": {
+    "sheep": "Қой",
+    "goat": "Ешкі",
+    "cattle": "Сиыр",
+    "horse": "Жылқы",
+    "camel": "Түйе"
+  },
+  "sex": {
+    "female": "Ұрғашы",
+    "male": "Еркек",
+    "castrated": "Піштірілген"
+  },
+  "category": {
+    "sheep": {
+      "lamb": "Қозы",
+      "young_ewe": "Ұрғашы тоқты",
+      "young_ram": "Еркек тоқты",
+      "ewe": "Саулық",
+      "ram": "Қошқар",
+      "wether": "Ісек"
+    },
+    "goat": {
+      "kid": "Лақ",
+      "young_doe": "Шыбыш",
+      "young_buck": "Жас теке",
+      "doe": "Ешкі",
+      "buck": "Теке",
+      "wether": "Серке"
+    },
+    "cattle": {
+      "calf": "Бұзау",
+      "heifer": "Қашар",
+      "young_bull": "Бұқашық",
+      "cow": "Сиыр",
+      "bull": "Бұқа",
+      "steer": "Өгіз"
+    },
+    "horse": {
+      "foal": "Құлын",
+      "young_mare": "Байтал",
+      "young_stallion": "Жас айғыр",
+      "mare": "Бие",
+      "stallion": "Айғыр",
+      "gelding": "Ат"
+    },
+    "camel": {
+      "camel_calf": "Бота",
+      "young_female": "Жас інген",
+      "young_male": "Жас бура",
+      "female": "Інген",
+      "male": "Бура",
+      "gelded": "Атан"
+    }
   }
 }

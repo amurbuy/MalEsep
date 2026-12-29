@@ -49,8 +49,7 @@ malesep/
 │       ├── cv/                  # detector, tracker, counting modes
 │       ├── vet/                 # reference articles, triage, RAG
 │       ├── audit/
-│       ├── worker.py
-│       └── seed/                # species_config, categories
+│       └── worker.py
 │   └── tests/
 ├── web/
 │   ├── package.json
@@ -77,10 +76,10 @@ All PKs are UUID (client-generated allowed). All farm-owned tables have `farm_id
 | `farms` | id, name, region, timezone, created_at |
 | `memberships` | user_id, farm_id (composite PK), role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm (enforced by a partial unique index) |
 | `invites` | code (8 chars, no look-alike characters), farm_id, role (`admin`/`member`), created_by, expires_at, used_by, used_at, created_at |
-| `species_config` (seed) | species (`sheep`/`goat`/`cattle`/`horse`/`camel`), gestation_min_days, gestation_max_days, age categories JSON |
+| `species_config` (reference data, filled by migrations) | species (PK; `sheep`/`goat`/`cattle`/`horse`/`camel`), gestation_min_days, gestation_max_days, weaning_age_months, categories JSONB: [{code, sexes[], from_months, to_months (nullable)}], covering every sex and age without gaps |
 | `herd_groups` | id, farm_id, species, name, mode (`individual`/`aggregate`), archived |
 | `group_counts` | group_id, category (e.g. `ewe`, `lamb`, `ram`, `wether`), count — maintained by events for `aggregate` groups |
-| `animals` | id, farm_id, group_id, species, sex, birth_date, birth_date_estimated, tag_number (nullable), name (nullable), color_mark, photo_key, mother_id, father_id, status (`active`/`sold`/`dead`/`lost`) |
+| `animals` | id, farm_id, group_id, species, sex (`female`/`male`/`castrated`), birth_date, birth_date_estimated, tag_number (nullable), name (nullable), color_mark, photo_key, mother_id, father_id, status (`active`/`sold`/`dead`/`lost`) |
 | `events` | id, farm_id, type, occurred_at, author_id, animal_id (nullable), group_id (nullable), payload JSONB, client_op_id (unique), created_at — **append-only** |
 | `breeding_cycles` | id, farm_id, group_id or animal_id, mating_start, mating_end, expected_from, expected_to, status (`open`/`born`/`failed`) |
 | `reminders` | id, farm_id, due_at, kind, ref_id, status (`pending`/`sent`/`dismissed`), sent_at |
@@ -118,6 +117,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 | PATCH | `/farms/{id}/members/{user_id}` | role → membership (owner only; `owner` = transfer ownership, old owner becomes admin) |
 | DELETE | `/farms/{id}/members/{user_id}` | → 204 (owner: anyone; admin: members only; anyone: self = leave; owner can't leave) |
 | POST | `/farms/{id}/onboarding` | [{species, mode, counts by category}] → groups |
+| GET | `/species` | → species with gestation, weaning age, age categories (codes; the client translates) |
 | GET/POST/PATCH | `/farms/{id}/groups` | CRUD |
 | GET/POST/PATCH | `/farms/{id}/animals` | CRUD + filters (`status`, `species`, `category`, `pregnant`, `q`) |
 | POST | `/farms/{id}/events` | event → event (+ side effects: counts, animals, reminders, finance) |
@@ -237,9 +237,10 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - [x] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
 - [x] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
 - [x] Farm UI: create farm, switch between farms, members and roles, invite link + accept page `/invite/{code}` (FR-1..3)
-- [ ] `species_config` seed + age categories (FR-8)
+- [x] `species_config` reference data + deriving the age category from species, sex and age (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
 - [ ] Events endpoint with side effects, append-only (FR-6, FR-7)
+- [ ] Age-category suggestions: daily job, move only after confirmation (FR-8)
 - [ ] Onboarding wizard API + UI (FR-4)
 - [ ] Herd home screen: group tiles, animal cards, quick-action buttons
 - [ ] Breeding cycles + windows (FR-9) — unit tests per species
