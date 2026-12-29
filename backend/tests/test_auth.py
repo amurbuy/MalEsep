@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 
 from app.config import get_settings
 
@@ -91,25 +91,66 @@ async def test_login_wrong_password_and_unknown_phone_look_the_same(client: Asyn
 # --- refresh / logout -------------------------------------------------------
 
 
+async def refresh(client: AsyncClient, token: str) -> Response:
+    return await client.post("/api/v1/auth/refresh", json={"refresh_token": token})
+
+
+async def logout(client: AsyncClient, token: str) -> Response:
+    return await client.post("/api/v1/auth/logout", json={"refresh_token": token})
+
+
+def jti(token: str) -> str:
+    claims = jwt.decode(token, options={"verify_signature": False})
+    return str(claims["jti"])
+
+
 async def test_refresh_rotates_tokens(client: AsyncClient) -> None:
-    tokens = await register(client)
+    old = (await register(client))["refresh_token"]
 
-    first = await client.post(
-        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
-    )
+    first = await refresh(client, old)
     assert first.status_code == 200
-    new_tokens = first.json()
-    assert new_tokens["refresh_token"] != tokens["refresh_token"]
-
-    me = await client.get("/api/v1/me", headers=bearer(new_tokens["access_token"]))
+    new = first.json()
+    assert jti(new["refresh_token"]) != jti(old)
+    me = await client.get("/api/v1/me", headers=bearer(new["access_token"]))
     assert me.status_code == 200
 
-    # The old refresh token was revoked by rotation.
-    reuse = await client.post(
-        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
-    )
+    # Once the new token has been used, the old one is dead for good.
+    assert (await refresh(client, new["refresh_token"])).status_code == 200
+    reuse = await refresh(client, old)
     assert reuse.status_code == 401
     assert reuse.json() == {"detail": "invalid_token"}
+
+
+async def test_refresh_can_be_repeated_when_the_answer_was_lost(client: AsyncClient) -> None:
+    old = (await register(client))["refresh_token"]
+    lost = (await refresh(client, old)).json()
+
+    retry = await refresh(client, old)
+    assert retry.status_code == 200
+    tokens = retry.json()
+    # The same token again, not a second parallel session.
+    assert jti(tokens["refresh_token"]) == jti(lost["refresh_token"])
+    me = await client.get("/api/v1/me", headers=bearer(tokens["access_token"]))
+    assert me.status_code == 200
+    assert (await refresh(client, tokens["refresh_token"])).status_code == 200
+
+
+async def test_logout_after_rotation_kills_the_old_token_too(client: AsyncClient) -> None:
+    old = (await register(client))["refresh_token"]
+    new = (await refresh(client, old)).json()["refresh_token"]
+
+    assert (await logout(client, new)).status_code == 204
+    assert (await refresh(client, old)).status_code == 401
+    assert (await refresh(client, new)).status_code == 401
+
+
+async def test_logout_with_a_replaced_token_kills_its_lost_successor(client: AsyncClient) -> None:
+    old = (await register(client))["refresh_token"]
+    lost = (await refresh(client, old)).json()["refresh_token"]
+
+    assert (await logout(client, old)).status_code == 204
+    assert (await refresh(client, old)).status_code == 401
+    assert (await refresh(client, lost)).status_code == 401
 
 
 async def test_logout_revokes_refresh_token(client: AsyncClient) -> None:

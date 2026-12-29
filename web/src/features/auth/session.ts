@@ -4,8 +4,9 @@
  * - access token (30 min): memory only
  * - refresh token (30 days): localStorage, so a page reload keeps the user signed in
  *
- * The backend replaces the refresh token on every refresh and rejects the old one,
- * so two refreshes must never run at once, neither in one tab nor across tabs.
+ * The backend replaces the refresh token on every refresh. The old one can only repeat that
+ * refresh (for a lost answer) until the new one is used, then it is rejected. So two
+ * refreshes must never run at once, neither in one tab nor across tabs.
  */
 import { ApiError, request, type RequestOptions } from '@/lib/api'
 

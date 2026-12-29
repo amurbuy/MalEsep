@@ -73,7 +73,7 @@ All PKs are UUID (client-generated allowed). All farm-owned tables have `farm_id
 | Table | Key columns |
 |---|---|
 | `users` | id, name, phone (nullable, unique, normalized `+7XXXXXXXXXX`), google_sub (nullable, unique), telegram_id (nullable, unique; reserved for later), password_hash (nullable, argon2), lang (`kk`/`ru`), created_at |
-| `refresh_tokens` | id (= JWT `jti`), user_id, expires_at, revoked_at (nullable), created_at — rotated on every refresh; revoked on logout |
+| `refresh_tokens` | id (= JWT `jti`), user_id, expires_at, revoked_at (nullable), created_at — rotated on every refresh; a replaced token returns the same successor again until that successor is used (lost response on a bad connection); revoked on logout |
 | `farms` | id, name, region, timezone, created_at |
 | `memberships` | user_id, farm_id (composite PK), role (`owner`/`admin`/`member`), created_at; exactly one `owner` per farm (enforced by a partial unique index) |
 | `invites` | code (8 chars, no look-alike characters), farm_id, role (`admin`/`member`), created_by, expires_at, used_by, used_at, created_at |
@@ -103,7 +103,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 |---|---|---|
 | POST | `/auth/register` | name, phone, password → tokens |
 | POST | `/auth/login` | phone, password → tokens |
-| POST | `/auth/refresh` | refresh_token → new tokens (old refresh token revoked) |
+| POST | `/auth/refresh` | refresh_token → new tokens (old refresh token replaced; repeating the call returns the same new refresh token until it is used) |
 | POST | `/auth/logout` | refresh_token → 204 (refresh token revoked) |
 | POST | `/auth/google` | id_token, lang → tokens (201 new user / 200 existing) |
 | GET | `/me` | → user + memberships |
