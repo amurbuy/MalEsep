@@ -266,3 +266,64 @@ async def test_delete_farm_requires_exact_name_and_cascades(
     )
     assert leftovers == 0
     assert (await client.get("/api/v1/me", headers=owner.headers)).json()["memberships"] == []
+
+
+# --- invite preview ---------------------------------------------------------
+
+
+async def test_invite_preview_shows_farm_without_joining(
+    client: AsyncClient, make_user: UserFactory
+) -> None:
+    owner, guest = await make_user("O"), await make_user("G")
+    farm_id = await create_farm(client, owner)
+    code = await invite(client, farm_id, owner)
+
+    for _ in range(2):  # looking does not use up the code
+        preview = await client.get(f"/api/v1/invites/{code}", headers=guest.headers)
+        assert preview.status_code == 200
+        assert preview.json() == {"farm_name": "Ферма Асана", "role": "member"}
+    not_joined = await client.get(f"/api/v1/farms/{farm_id}", headers=guest.headers)
+    assert not_joined.status_code == 404
+    assert (await client.get(f"/api/v1/invites/{code}")).status_code == 401
+
+
+async def test_invite_preview_errors(
+    client: AsyncClient, session: AsyncSession, make_user: UserFactory
+) -> None:
+    owner, guest, late = await make_user("O"), await make_user("G"), await make_user("L")
+    farm_id = await create_farm(client, owner)
+    code = await invite(client, farm_id, owner)
+
+    async def preview(who: AuthedUser, code: str) -> tuple[int, str]:
+        response = await client.get(f"/api/v1/invites/{code}", headers=who.headers)
+        return response.status_code, response.json()["detail"]
+
+    assert await preview(guest, "AAAAAAAA") == (404, "invite_not_found")
+    assert await preview(owner, code) == (409, "already_member")
+    await client.post(f"/api/v1/invites/{code}/accept", headers=guest.headers)
+    # The same link again: a member is told so, a stranger sees a used invite.
+    assert await preview(guest, code) == (409, "already_member")
+    assert await preview(late, code) == (410, "invite_expired")
+
+    second = await invite(client, farm_id, owner)
+    row = await session.get(Invite, second)
+    assert row is not None
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    await session.flush()
+    assert await preview(late, second) == (410, "invite_expired")
+
+
+@pytest.mark.parametrize(("method", "suffix"), [("GET", ""), ("POST", "/accept")])
+async def test_guessing_different_invite_codes_is_limited(
+    client: AsyncClient, make_user: UserFactory, method: str, suffix: str
+) -> None:
+    user = await make_user("Bot")
+    statuses = [
+        (
+            await client.request(
+                method, f"/api/v1/invites/GUESS{n:03}{suffix}", headers=user.headers
+            )
+        ).status_code
+        for n in range(11)
+    ]
+    assert statuses == [404] * 10 + [429]

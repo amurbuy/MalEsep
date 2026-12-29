@@ -5,12 +5,14 @@ import { errorKey } from './errorKey'
 import type { Validator } from './validation'
 
 /**
- * Validation timing for the auth forms: check a field when the user moves on to the next one,
+ * Validation timing for every form: check a field when the user moves on to the next one,
  * clear its error while typing, check everything on submit and focus the first problem.
  */
-export function useAuthForm<Name extends string>(
+export function useForm<Name extends string>(
   validators: Record<Name, Validator>,
   submit: (values: Record<Name, string>) => Promise<void>,
+  /** Server error codes that belong to one field, e.g. { phone_taken: 'phone' }. */
+  serverFieldErrors: Record<string, NoInfer<Name>> = {},
 ) {
   const names = Object.keys(validators) as Name[]
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<Name, string>>>({})
@@ -56,9 +58,10 @@ export function useAuthForm<Name extends string>(
     try {
       await submit(values)
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'phone_taken' && 'phone' in validators) {
-        setFieldError('phone' as Name, errorKey(error))
-        focus('phone' as Name)
+      const name = error instanceof ApiError ? serverFieldErrors[error.code] : undefined
+      if (name) {
+        setFieldError(name, errorKey(error))
+        focus(name)
       } else {
         setFormError(errorKey(error))
       }

@@ -10,6 +10,11 @@ import { App } from './App'
 const me = (memberships: unknown[] = []) =>
   json(200, { id: 'u1', name: 'Айда', phone: '+77011234567', lang: 'ru', memberships })
 
+const farm = (id: string, name: string, my_role: string) => ({
+  [`/farms/${id}`]: () => json(200, { id, name, region: null, timezone: 'Asia/Almaty', my_role }),
+  [`/farms/${id}/members`]: () => json(200, []),
+})
+
 const noContent = () => new Response(null, { status: 204 })
 
 function openApp(path: string) {
@@ -40,6 +45,7 @@ describe('App', () => {
     const calls = fakeBackend({
       '/auth/login': () => json(200, pair('u1', 'a')),
       '/me': () => me([{ farm_id: 'f1', farm_name: 'Ақ бұлақ', role: 'owner' }]),
+      ...farm('f1', 'Ақ бұлақ', 'owner'),
       '/auth/logout': noContent,
     })
     const user = openApp('/login')
@@ -47,9 +53,9 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Пароль'), 'secret-123')
     await user.click(screen.getByRole('button', { name: 'Войти' }))
 
-    expect(await screen.findByText('Ақ бұлақ')).toBeInTheDocument()
-    expect(screen.getByText('Владелец')).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/')
+    expect(await screen.findByRole('heading', { name: 'Ақ бұлақ' })).toBeInTheDocument()
+    expect(screen.getByText(/Владелец/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/farms/f1')
     expect(calls[0].body).toEqual({ phone: '8 701 123 45 67', password: 'secret-123' })
 
     await user.click(screen.getByRole('button', { name: 'Выйти' }))
@@ -67,7 +73,7 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Пароль'), 'secret-123')
     await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }))
 
-    expect(await screen.findByText('Вы пока не состоите ни в одной ферме')).toBeInTheDocument()
+    expect(await screen.findByText('Начните с фермы')).toBeInTheDocument()
     expect(calls[0].body).toMatchObject({ name: 'Айда', lang: 'ru' })
   })
 
@@ -130,6 +136,8 @@ describe('App', () => {
   it('never shows one user the data of another', async () => {
     let answer!: (response: Response) => void
     fakeBackend({
+      ...farm('f1', 'Ферма А', 'owner'),
+      ...farm('f2', 'Ферма Б', 'member'),
       '/me': ({ token }) =>
         token === 'access-a'
           ? me([{ farm_id: 'f1', farm_name: 'Ферма А', role: 'owner' }])
@@ -137,12 +145,12 @@ describe('App', () => {
     })
     act(() => startSession(pair('u1', 'a')))
     openApp('/')
-    expect(await screen.findByText('Ферма А')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ферма А' })).toBeInTheDocument()
 
     act(() => startSession(pair('u2', 'b')))
     expect(screen.queryByText('Ферма А')).not.toBeInTheDocument()
     await waitFor(() => expect(answer).toBeDefined())
     answer(me([{ farm_id: 'f2', farm_name: 'Ферма Б', role: 'member' }]))
-    expect(await screen.findByText('Ферма Б')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ферма Б' })).toBeInTheDocument()
   })
 })

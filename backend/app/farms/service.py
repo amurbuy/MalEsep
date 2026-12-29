@@ -200,19 +200,35 @@ async def create_invite(session: AsyncSession, actor: Membership, role: InviteRo
     raise RuntimeError("could not generate a unique invite code")
 
 
+async def _find_open_invite(
+    session: AsyncSession, user_id: uuid.UUID, raw_code: str, *, lock: bool = False
+) -> Invite:
+    query = select(Invite).where(Invite.code == normalize_invite_code(raw_code))
+    if lock:
+        # FOR UPDATE: two people can't use the same single-use code at the same time.
+        query = query.with_for_update()
+    invite = await session.scalar(query)
+    if invite is None:
+        raise InviteNotFoundError
+    if await session.get(Membership, (user_id, invite.farm_id)) is not None:
+        raise AlreadyMemberError
+    if invite.used_at is not None or invite.expires_at <= datetime.now(UTC):
+        raise InviteExpiredError
+    return invite
+
+
+async def preview_invite(
+    session: AsyncSession, user_id: uuid.UUID, raw_code: str
+) -> tuple[Invite, Farm]:
+    """What the code leads to. The code itself is the permission to see the farm name."""
+    invite = await _find_open_invite(session, user_id, raw_code)
+    return invite, await get_farm(session, invite.farm_id)
+
+
 async def accept_invite(
     session: AsyncSession, user_id: uuid.UUID, raw_code: str
 ) -> tuple[Membership, Farm]:
-    code = normalize_invite_code(raw_code)
-    # FOR UPDATE: two people can't use the same single-use code at the same time.
-    invite = await session.scalar(select(Invite).where(Invite.code == code).with_for_update())
-    if invite is None:
-        raise InviteNotFoundError
-    if invite.used_at is not None or invite.expires_at <= datetime.now(UTC):
-        raise InviteExpiredError
-    if await session.get(Membership, (user_id, invite.farm_id)) is not None:
-        raise AlreadyMemberError
-
+    invite = await _find_open_invite(session, user_id, raw_code, lock=True)
     membership = Membership(user_id=user_id, farm_id=invite.farm_id, role=invite.role)
     session.add(membership)
     invite.used_by = user_id

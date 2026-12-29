@@ -5,7 +5,14 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } fr
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { useUserId } from '@/features/auth/useUserId'
-import { HomePage } from '@/features/home/HomePage'
+import { EnterCodePage } from '@/features/farms/EnterCodePage'
+import { FarmPage } from '@/features/farms/FarmPage'
+import { FarmScope } from '@/features/farms/FarmScope'
+import { FarmSettingsPage } from '@/features/farms/FarmSettingsPage'
+import { InvitePage } from '@/features/farms/InvitePage'
+import { NewFarmPage } from '@/features/farms/NewFarmPage'
+import { StartPage } from '@/features/farms/StartPage'
+import { SignedInLayout } from './SignedInLayout'
 
 export function App() {
   const userId = useUserId()
@@ -48,7 +55,16 @@ function SignedInRoutes({ userId }: { userId: string }) {
   const target = (state as FromState)?.from ?? '/'
   return (
     <Routes>
-      <Route path="/" element={<HomePage userId={userId} />} />
+      <Route element={<SignedInLayout userId={userId} />}>
+        <Route index element={<StartPage />} />
+        <Route path="farms/new" element={<NewFarmPage />} />
+        <Route path="farms/:farmId" element={<FarmScope />}>
+          <Route index element={<FarmPage />} />
+          <Route path="settings" element={<FarmSettingsPage />} />
+        </Route>
+        <Route path="invite" element={<EnterCodePage />} />
+        <Route path="invite/:code" element={<InvitePage />} />
+      </Route>
       {['/login', '/register'].map((path) => (
         <Route key={path} path={path} element={<Navigate to={target} replace />} />
       ))}

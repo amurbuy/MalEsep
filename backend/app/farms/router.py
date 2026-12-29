@@ -22,10 +22,11 @@ from app.farms.schemas import (
     FarmUpdate,
     InviteCreate,
     InviteOut,
+    InvitePreview,
     MemberOut,
     RoleChange,
 )
-from app.rate_limit import invite_accept_limiter
+from app.rate_limit import invite_limiter
 
 router = APIRouter(tags=["farms"])
 
@@ -155,18 +156,30 @@ async def create_invite(data: InviteCreate, member: FarmMember, session: Session
     )
 
 
+_INVITE_ERRORS: dict[type[Exception], tuple[int, str]] = {
+    service.InviteNotFoundError: (status.HTTP_404_NOT_FOUND, "invite_not_found"),
+    service.InviteExpiredError: (status.HTTP_410_GONE, "invite_expired"),
+    service.AlreadyMemberError: (status.HTTP_409_CONFLICT, "already_member"),
+}
+
+
+@router.get("/invites/{code}", dependencies=[Depends(invite_limiter)])
+async def preview_invite(code: str, user: CurrentUser, session: Session) -> InvitePreview:
+    try:
+        invite, farm = await service.preview_invite(session, user.id, code)
+    except tuple(_INVITE_ERRORS) as exc:
+        raise _error(*_INVITE_ERRORS[type(exc)]) from exc
+    return InvitePreview(farm_name=farm.name, role=invite.role)
+
+
 @router.post(
     "/invites/{code}/accept",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(invite_accept_limiter)],
+    dependencies=[Depends(invite_limiter)],
 )
 async def accept_invite(code: str, user: CurrentUser, session: Session) -> MembershipOut:
     try:
         membership, farm = await service.accept_invite(session, user.id, code)
-    except service.InviteNotFoundError as exc:
-        raise _error(status.HTTP_404_NOT_FOUND, "invite_not_found") from exc
-    except service.InviteExpiredError as exc:
-        raise _error(status.HTTP_410_GONE, "invite_expired") from exc
-    except service.AlreadyMemberError as exc:
-        raise _error(status.HTTP_409_CONFLICT, "already_member") from exc
+    except tuple(_INVITE_ERRORS) as exc:
+        raise _error(*_INVITE_ERRORS[type(exc)]) from exc
     return MembershipOut(farm_id=farm.id, farm_name=farm.name, role=membership.role)

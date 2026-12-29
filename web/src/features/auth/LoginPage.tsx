@@ -1,20 +1,20 @@
 import { useTranslation } from 'react-i18next'
 
 import { Field } from '@/components/Field'
+import { FormError } from '@/components/FormError'
 import { Button } from '@/components/ui/button'
+import { useForm } from '@/lib/useForm'
 import { login } from './api'
 import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
-import { FormError } from './FormError'
 import { GoogleButton } from './GoogleButton'
-import { useAuthForm } from './useAuthForm'
 import { validateExistingPassword, validatePhone } from './validation'
 
 const VALIDATORS = { phone: validatePhone, password: validateExistingPassword }
 
 export function LoginPage() {
   const { t } = useTranslation()
-  const { field, formError, setFormError, pending, onSubmit } = useAuthForm(VALIDATORS, login)
+  const { field, formError, setFormError, pending, onSubmit } = useForm(VALIDATORS, login)
 
   return (
     <AuthLayout

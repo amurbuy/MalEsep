@@ -113,6 +113,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 | DELETE | `/farms/{id}` | confirm_name (must equal farm name) → 204 (owner; cascades all farm data) |
 | GET | `/farms/{id}/members` | → members with roles |
 | POST | `/farms/{id}/invites` | role → code, link, expires_at (owner: admin/member; admin: member only) |
+| GET | `/invites/{code}` | → farm name, role (signed-in users; does not use up the code; rate limited) |
 | POST | `/invites/{code}/accept` | → membership |
 | PATCH | `/farms/{id}/members/{user_id}` | role → membership (owner only; `owner` = transfer ownership, old owner becomes admin) |
 | DELETE | `/farms/{id}/members/{user_id}` | → 204 (owner: anyone; admin: members only; anyone: self = leave; owner can't leave) |
@@ -235,7 +236,7 @@ Event types: `birth`, `mating`, `mating_period`, `transfer`, `sale`, `purchase`,
 - [x] Google sign-in (`/auth/google`)
 - [x] Auth UI: login/register screens (phone/password + Google), token storage and refresh in the client
 - [x] Farms, memberships, invites, role matrix — tests for every role × action (FR-1..3)
-- [ ] Farm UI: create farm, switch between farms, members and roles, invite link + accept page `/invite/{code}` (FR-1..3)
+- [x] Farm UI: create farm, switch between farms, members and roles, invite link + accept page `/invite/{code}` (FR-1..3)
 - [ ] `species_config` seed + age categories (FR-8)
 - [ ] Groups, group_counts, animals (FR-5)
 - [ ] Events endpoint with side effects, append-only (FR-6, FR-7)

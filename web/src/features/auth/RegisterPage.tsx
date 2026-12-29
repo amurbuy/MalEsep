@@ -1,22 +1,25 @@
 import { useTranslation } from 'react-i18next'
 
 import { Field } from '@/components/Field'
+import { FormError } from '@/components/FormError'
 import { Button } from '@/components/ui/button'
 import { currentLanguage } from '@/i18n'
+import { useForm } from '@/lib/useForm'
+import { validateRequired } from '@/lib/validation'
 import { register } from './api'
 import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
-import { FormError } from './FormError'
 import { GoogleButton } from './GoogleButton'
-import { useAuthForm } from './useAuthForm'
-import { validateName, validateNewPassword, validatePhone } from './validation'
+import { validateNewPassword, validatePhone } from './validation'
 
-const VALIDATORS = { name: validateName, phone: validatePhone, password: validateNewPassword }
+const VALIDATORS = { name: validateRequired, phone: validatePhone, password: validateNewPassword }
 
 export function RegisterPage() {
   const { t } = useTranslation()
-  const { field, formError, setFormError, pending, onSubmit } = useAuthForm(VALIDATORS, (values) =>
-    register({ ...values, lang: currentLanguage() }),
+  const { field, formError, setFormError, pending, onSubmit } = useForm(
+    VALIDATORS,
+    (values) => register({ ...values, lang: currentLanguage() }),
+    { phone_taken: 'phone' },
   )
 
   return (

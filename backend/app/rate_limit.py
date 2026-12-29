@@ -14,7 +14,7 @@ from fastapi import HTTPException, Request, status
 
 
 class RateLimiter:
-    """Allow at most `times` hits per `seconds` for each client IP + path (sliding window)."""
+    """Allow at most `times` hits per `seconds` for each client IP + route (sliding window)."""
 
     def __init__(self, times: int, seconds: float) -> None:
         self.times = times
@@ -36,7 +36,9 @@ class RateLimiter:
 
     async def __call__(self, request: Request) -> None:
         ip = request.client.host if request.client else "unknown"
-        if not self.hit(f"{ip}:{request.url.path}"):
+        # The route template ("/invites/{code}"), not the URL: otherwise every guessed code
+        # would get its own counter and guessing would be unlimited.
+        if not self.hit(f"{ip}:{request.method}:{request.scope['route'].path}"):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="too_many_requests",
@@ -45,6 +47,6 @@ class RateLimiter:
 
 
 auth_limiter = RateLimiter(times=5, seconds=60)
-invite_accept_limiter = RateLimiter(times=10, seconds=60)
+invite_limiter = RateLimiter(times=10, seconds=60)
 
-ALL_LIMITERS = (auth_limiter, invite_accept_limiter)
+ALL_LIMITERS = (auth_limiter, invite_limiter)

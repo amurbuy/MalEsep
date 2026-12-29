@@ -7,6 +7,13 @@ const KNOWN_CODES = [
   'google_sign_in_disabled',
   'invalid_google_token',
   'validation',
+  'forbidden',
+  'farm_not_found',
+  'member_not_found',
+  'confirm_name_mismatch',
+  'invite_not_found',
+  'invite_expired',
+  'already_member',
 ]
 
 /** i18n key for anything a request can throw. */

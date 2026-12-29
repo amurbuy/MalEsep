@@ -1,6 +1,6 @@
-export const PASSWORD_MIN_LENGTH = 8
+import type { Validator } from '@/lib/validation'
 
-export type Validator = (value: string) => string | undefined
+export const PASSWORD_MIN_LENGTH = 8
 
 /** Same rule as backend normalize_phone: 11 digits starting with 7 or 8, or 10 digits. */
 export const validatePhone: Validator = (value) => {
@@ -8,8 +8,6 @@ export const validatePhone: Validator = (value) => {
   const digits = value.replace(/\D/g, '')
   return /^([78]\d{10}|\d{10})$/.test(digits) ? undefined : 'errors.invalid_phone'
 }
-
-export const validateName: Validator = (value) => (value.trim() ? undefined : 'errors.required')
 
 export const validateNewPassword: Validator = (value) =>
   value.length >= PASSWORD_MIN_LENGTH ? undefined : 'errors.short_password'

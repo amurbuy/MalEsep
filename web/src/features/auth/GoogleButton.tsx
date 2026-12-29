@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { currentLanguage } from '@/i18n'
+import { errorKey } from '@/lib/errorKey'
 import { cn } from '@/lib/utils'
 import { googleSignIn } from './api'
-import { errorKey } from './errorKey'
 import { GOOGLE_CLIENT_ID, loadGoogle, setCredentialHandler } from './google'
 
 type GoogleButtonProps = { onError: (key: string | undefined) => void }

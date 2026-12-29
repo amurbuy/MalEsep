@@ -83,3 +83,8 @@ class InviteOut(BaseModel):
     link: str
     role: InviteRole
     expires_at: datetime
+
+
+class InvitePreview(BaseModel):
+    farm_name: str
+    role: InviteRole
